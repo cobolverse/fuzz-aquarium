@@ -2,6 +2,8 @@
 
 [crustsmith](https://github.com/cobolverse/crustsmith) writes random COBOL programs. Four compilers compile and run each one, and every program swims in the tank as a fish, coloured by which compilers printed exactly what GnuCOBOL 3.2 printed.
 
+![The tank: 120 fish over sand and kelp, the gold-tailed ones near the light and the red-banded ones deeper down](docs/tank.png)
+
 Everything that moves is COBOL. The water, the fish and the bubbles are COBOL programs in [`site/cob/`](site/cob/), compiled to shaders by [cobgl](https://github.com/cobolverse/cobgl) as the page loads.
 
 ## Reading a fish
@@ -69,5 +71,7 @@ python3 -m http.server -d _site
 | [`SWIM.cob`](site/cob/SWIM.cob) | where a fish is at a given moment. FISH calls it on the GPU, and the page compiles it to JavaScript to find the fish you click |
 | [`SCALES.cob`](site/cob/SCALES.cob) | a pixel program: the fish's body, bands, eye, fins, tail and the halo of the one you picked |
 | [`RISE.cob`](site/cob/RISE.cob), [`POP.cob`](site/cob/POP.cob) | bubbles, as points |
+
+`node tools/snapshot.mjs _site tank.png [CLOCK] [WIDTH] [HEIGHT]` draws the tank on the CPU with the same COBOL, compiled by cobgl to JavaScript, and the same layout (`site/school.js`), so the picture can be checked without a browser. CI draws one on every run; `docs/tank.png` is one of them.
 
 cobgl is pinned in `tools/cobgl.rev` and copied into the page when it's built, since it has no build step of its own.

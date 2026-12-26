@@ -92,7 +92,7 @@ jobs:
             echo "COBOL2RUST=$t/cobol2rust/cobol2rust.py"
             echo "FERROBOL=$t/ferrobol/target/release/ferrobol"
             echo "OUROBOL=$t/ourobol"
-            echo "COMMIT_GCOBOL=$(gcobol-16 --version | head -1 | awk '{print $NF}')"
+            echo "COMMIT_GCOBOL=$(gcobol-16 --version | head -1 | grep -o 'r[0-9]*-[0-9]*-g[0-9a-f]*')"
             for r in cobol2rust ferrobol ourobol; do
               echo "COMMIT_$(echo $r | tr a-z A-Z)=$(git -C "$t/$r" rev-parse --short HEAD)"
             done
@@ -126,6 +126,13 @@ jobs:
         run: tools/build-site.sh _site aquarium.json
       - name: Every program compiles with cobgl, and the data is sound
         run: node tools/check.mjs _site
+      - name: Draw the tank on the CPU, with the same COBOL
+        run: node tools/snapshot.mjs _site tank.png 12 1200 675
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tank-picture
+          path: tank.png
+          retention-days: 30
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

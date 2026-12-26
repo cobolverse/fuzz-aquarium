@@ -6,56 +6,18 @@
 
 import { compile } from "./cobgl/cobgl.js";
 import { createStage } from "./cobgl/stage.js";
-
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const cob = async (name) => (await fetch(`cob/${name}.cob`)).text();
 
-const CODES = { same: 0, DIFF: 1, CRASH: 2, BROKEN: 3, REJECT: 4, skip: 5 };
-const WORDS = { same: "agrees", DIFF: "printed something else", CRASH: "crashed", BROKEN: "couldn't build its own code", REJECT: "refused it", skip: "nothing to compare" };
-// The bands' colours, as SCALES.cob paints them, tail to head.
-const COLOURS = ["#4f9eff", "#ff8a3d", "#4fd98c", "#c77dff"];
-const MAX_FISH = 256;
+import { WORDS, COLOURS, verdict, layout } from "./school.js";
 
 const [data, sources] = await Promise.all([
   fetch("data/aquarium.json").then((r) => r.json()),
   Promise.all(["WATER", "FISH", "SCALES", "SWIM", "RISE", "POP"].map(cob)),
 ]);
 const [WATER, FISH, SCALES, SWIM, RISE, POP] = sources;
-const compilers = data.compilers.slice(0, 4);
-const school = data.fish.slice(0, MAX_FISH);
-
-/* ---- who agrees on what */
-const verdict = (f, c) => f.verdicts[c.id]?.v ?? "skip";
-const agreed = (f) => compilers.filter((c) => verdict(f, c) === "same").length;
-const sick = (f) => compilers.some((c) => ["DIFF", "CRASH"].includes(verdict(f, c)));
-const gold = (f) => agreed(f) === compilers.length;
-
-/* ---- where each fish swims: a school for each way of agreeing */
-const hash = (n) => { const x = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); };
-const signature = (f) => compilers.map((c) => verdict(f, c)).join();
-const groups = new Map();
-for (const f of school) { const s = signature(f); if (!groups.has(s)) groups.set(s, []); groups.get(s).push(f); }
-// all-agree near the light, the troubled ones deeper down
-const order = [...groups.entries()].sort(([, a], [, b]) => agreed(b[0]) - agreed(a[0]) || b.length - a.length);
-const lines = school.map((f) => f.lines);
-const [short, long] = [Math.min(...lines), Math.max(...lines)];
-let slot = 0;
-order.forEach(([, fish], g) => {
-  const dir = g % 2 ? -1 : 1, pace = 0.035 + 0.03 * hash(g + 1), spread = Math.min(1, fish.length / 30), base = hash(g * 7 + 3);
-  for (const f of fish) {
-    f.lane = 0.03 + 0.94 * (1 - (slot + 0.5) / school.length);
-    f.speed = dir * pace * (0.9 + 0.2 * hash(f.seed));
-    f.phase = (base + spread * hash(f.seed * 3 + 1)) % 1;
-    f.size = 0.8 + 0.55 * (long > short ? (f.lines - short) / (long - short) : 0.5);
-    slot++;
-  }
-});
-const PATHS = new Float32Array(MAX_FISH * 4), MARKS = new Float32Array(MAX_FISH * 4).fill(5);
-school.forEach((f, i) => {
-  PATHS.set([f.lane, f.speed, f.phase, f.size], i * 4);
-  compilers.forEach((c, k) => { MARKS[i * 4 + k] = CODES[verdict(f, c)]; });
-});
+const { compilers, school, PATHS, MARKS, sick, gold, summary } = layout(data);
 
 /* ---- SWIM on the CPU, for finding a fish */
 const swim = new Function(compile(SWIM, { target: "js", file: "SWIM" }).code)();
@@ -109,7 +71,7 @@ $("#compilers").addEventListener("click", (e) => {
   for (const x of document.querySelectorAll("[data-lit]")) x.setAttribute("aria-pressed", String(+x.dataset.lit === lit));
 });
 const day = data.made ? new Date(data.made).toISOString().slice(0, 10) : "";
-$("#made").innerHTML = `Seeds ${data.seeds?.join("–") ?? ""}, swum ${esc(day)}${data.run ? ` in <a href="${esc(data.run)}">this run</a>` : ""} · drawn by <a href="https://github.com/cobolverse/cobgl">cobgl</a>`;
+$("#made").innerHTML = `Seeds ${esc(data.seeds?.join("–") ?? "")}, ${data.run ? `<a href="${esc(data.run)}">run on ${esc(day)}</a>` : `run on ${esc(day)}`} · drawn by <a href="https://github.com/cobolverse/cobgl">cobgl</a>`;
 
 /* ---- finding a fish */
 const tip = document.createElement("div");
@@ -118,13 +80,12 @@ function fishAt(ev) {
   const r = canvas.getBoundingClientRect(), px = ((ev.clientX - r.left) / r.width) * 2 - 1, py = 1 - ((ev.clientY - r.top) / r.height) * 2, t = clock();
   let best = -1, near = 1;
   school.forEach((f, i) => {
-    const at = whereIs(f, t), half = f.size * 0.075, hx = half * 1.15 * r.height / r.width, hy = half * 0.62;
+    const at = whereIs(f, t), half = f.size * 0.085, hx = half * 1.15 * r.height / r.width, hy = half * 0.62;
     const d = ((px - at.x) / hx) ** 2 + ((py - at.y) / hy) ** 2;
     if (d < near) { near = d; best = i; }
   });
   return best;
 }
-const summary = (f) => gold(f) ? "all four agree" : compilers.filter((c) => verdict(f, c) !== "same").map((c) => `${c.label} ${WORDS[verdict(f, c)]}`).join(", ");
 canvas.addEventListener("pointermove", (ev) => {
   const i = fishAt(ev);
   canvas.style.cursor = i < 0 ? "" : "pointer";
@@ -138,7 +99,7 @@ canvas.addEventListener("pointerleave", () => { tip.hidden = true; });
 canvas.addEventListener("click", (ev) => { const i = fishAt(ev); if (i >= 0) openFish(i); });
 
 /* ---- the card */
-let tab = "program";
+let tab = "program", shown = -1;
 function openFish(i) {
   chosen = i;
   const f = school[i];
@@ -151,7 +112,9 @@ function openFish(i) {
   }).join("");
   const tabs = [["program", "Program"], ["reference", "GnuCOBOL 3.2"],
     ...compilers.filter((c) => !["same", "skip"].includes(verdict(f, c))).map((c) => [c.id, c.label])];
-  if (!tabs.some(([id]) => id === tab)) tab = tabs.find(([id]) => compilers.some((c) => c.id === id))?.[0] ?? "program";
+  // a new fish opens on the first compiler that disagreed, or on its program
+  if (i !== shown || !tabs.some(([id]) => id === tab)) tab = tabs.find(([id]) => compilers.some((c) => c.id === id))?.[0] ?? "program";
+  shown = i;
   $("#tabs").innerHTML = tabs.map(([id, label]) => `<button type="button" role="tab" data-tab="${id}" aria-selected="${id === tab}">${esc(label)}</button>`).join("");
   showPane(f);
   $("#again").innerHTML = `Make this program again: <code>cargo run --release --manifest-path school/Cargo.toml -- 1 ${f.seed} out</code>`;
@@ -162,6 +125,7 @@ function numbered(text, marks = new Set()) {
 }
 function showPane(f) {
   const pane = $("#pane"), ref = f.reference ?? "";
+  pane.scrollTop = 0;
   if (tab === "program") pane.innerHTML = numbered(f.source.replace(/\n$/, ""));
   else if (tab === "reference") pane.innerHTML = f.reference_error ? `<p class="said">${esc(f.reference_error)}</p>` : numbered(ref);
   else {
@@ -173,7 +137,8 @@ function showPane(f) {
       rows.push(`<tr${hit ? ' class="hit"' : ""}><th>${k + 1}</th><td>${a === undefined ? "<i>end</i>" : esc(a) || " "}</td><td>${b === undefined ? "<i>end</i>" : esc(b) || " "}</td></tr>`);
     }
     pane.innerHTML = `<p class="said">${esc(v.detail)}</p><table class="side"><thead><tr><th></th><th>GnuCOBOL 3.2</th><th>${esc(c.label)}</th></tr></thead><tbody>${rows.join("")}</tbody></table>`;
-    pane.querySelector("tr.hit")?.scrollIntoView({ block: "center" });
+    const hit = pane.querySelector("tr.hit");
+    pane.scrollTop = hit ? Math.max(0, hit.offsetTop - pane.clientHeight / 2) : 0;
   }
 }
 $("#tabs").addEventListener("click", (e) => {
@@ -193,7 +158,7 @@ document.addEventListener("click", (e) => {
   if (c.dataset.close === "card") closeCard(); else toggleList(false);
 });
 document.addEventListener("keydown", (e) => {
-  if (e.target.closest("select")) return;
+  if (e.target.closest?.("select, input, textarea")) return;
   if (e.key === "Escape") { if (!$("#card").hidden) closeCard(); else toggleList(false); }
   if (e.key === "ArrowRight") step(1);
   if (e.key === "ArrowLeft") step(-1);

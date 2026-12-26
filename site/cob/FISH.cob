@@ -81,7 +81,7 @@
            CALL "SWIM" USING HERE
       *    The card: twice as long as it is high, in screen heights,
       *    flipped so the head leads.
-           COMPUTE HALF-LONG = PATH-SIZE(FISH-NO) * 0.075
+           COMPUTE HALF-LONG = PATH-SIZE(FISH-NO) * 0.085
            COMPUTE PLACE-X = HERE-X + CORNER-U * HALF-LONG * 1.15
                   * HERE-FACING * SCREEN-H / SCREEN-W
            COMPUTE PLACE-Y = HERE-Y + CORNER-V * HALF-LONG * 0.62

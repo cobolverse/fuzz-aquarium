@@ -221,10 +221,10 @@
            END-EVALUATE.
 
        DRAW-THE-HALO.
-           IF EDGE < 0.16 AND U > -1.1 AND U < 1.05
+      *    A pulsing ring of light around the fish you picked.
+           IF EDGE < 0.3 AND U > -0.8 AND U < 1.1
                MOVE 1 TO OUT-R OUT-G
-               MOVE 0.85 TO OUT-B
-               COMPUTE OUT-A = FUNCTION MAX(OUT-A,
-                   0.55 * (1 - EDGE / 0.16)
-                   * (0.75 + 0.25 * FUNCTION SIN(CLOCK * 6)))
+               MOVE 0.8 TO OUT-B
+               COMPUTE OUT-A = 0.9 * (1 - EDGE / 0.3)
+                   * (0.7 + 0.3 * FUNCTION SIN(CLOCK * 6))
            END-IF.

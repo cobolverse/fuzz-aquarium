@@ -3,10 +3,11 @@
 // with the cobgl the page carries, SWIM gives the same place as a JavaScript
 // program and as a shader, and the tank's data has what the page reads.
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
 const site = process.argv[2] ?? "_site";
-const { compile } = await import(join(process.cwd(), site, "cobgl", "cobgl.js"));
+const { compile } = await import(pathToFileURL(resolve(site, "cobgl", "cobgl.js")).href);
 const read = (f) => readFileSync(join(site, f), "utf8");
 const cob = (n) => read(`cob/${n}.cob`);
 const programs = { SWIM: cob("SWIM") };
