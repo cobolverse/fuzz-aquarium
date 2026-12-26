@@ -9,8 +9,8 @@ name: Aquarium
 # Every run keeps its tank as the "aquarium" artifact and the built page as
 # the Pages artifact. A pull request labelled "restock", or a run by hand with
 # restock ticked, also commits its tank to its branch as site/data/aquarium.json,
-# the tank the repository serves when nothing else is given. The deploy job publishes it only when the repository
-# variable PUBLISH is "true" and Pages is turned on (see the README).
+# the tank the repository serves when nothing else is given. Runs on main
+# publish the page, once Pages is turned on (see the README).
 
 on:
   push:
