@@ -1,0 +1,12 @@
+[package]
+name = "school"
+version = "0.1.0"
+edition = "2021"
+description = "Writes the Fuzz Aquarium's school: crustsmith programs that every cobolverse compiler should accept"
+license = "MIT"
+publish = false
+
+[dependencies]
+# crustsmith, pinned to a commit on its main; school.yml bumps nothing by itself
+crustsmith = { git = "https://github.com/cobolverse/crustsmith", rev = "daa52a1a38ae4b677f0c7fc3d44c693f39edf79c" }
+rand = { version = "0.9", default-features = false, features = ["std", "std_rng"] }
