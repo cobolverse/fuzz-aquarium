@@ -7,13 +7,16 @@ name: Aquarium
 # Pushes and pull requests swim seeds 1-120, so their tanks compare; the
 # nightly run takes a fresh school every day (1000 seeds per day since 1970).
 # Every run keeps its tank as the "aquarium" artifact and the built page as
-# the Pages artifact. The deploy job publishes it only when the repository
+# the Pages artifact. A pull request labelled "restock", or a run by hand with
+# restock ticked, also commits its tank to its branch as site/data/aquarium.json,
+# the tank the repository serves when nothing else is given. The deploy job publishes it only when the repository
 # variable PUBLISH is "true" and Pages is turned on (see the README).
 
 on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
   schedule:
     - cron: "41 7 * * *"
   workflow_dispatch:
@@ -24,6 +27,10 @@ on:
       start:
         description: First seed (empty for today's fresh school)
         default: ""
+      restock:
+        description: Commit this tank to the branch as site/data/aquarium.json
+        type: boolean
+        default: false
 
 env:
   CARGO_TERM_COLOR: always
@@ -122,6 +129,34 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+
+  restock:
+    name: Keep this tank in the branch
+    needs: site
+    if: >-
+      (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'restock')
+        && github.event.pull_request.head.repo.full_name == github.repository)
+      || (github.event_name == 'workflow_dispatch' && inputs.restock)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: aquarium
+      - name: Commit the tank
+        run: |
+          mkdir -p site/data
+          # one line per fish, so a diff of the next restock reads
+          python3 -I -c 'import json,sys; d=json.load(open("aquarium.json")); f=d.pop("fish"); o=open("site/data/aquarium.json","w"); o.write(json.dumps(d,separators=(",",":"))[:-1] + ",\"fish\":[\n" + ",\n".join(json.dumps(x,separators=(",",":")) for x in f) + "\n]}\n")'
+          git add site/data/aquarium.json
+          if git diff --cached --quiet; then echo "the same tank"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "Restock the tank from run ${{ github.run_id }}"
+          git push
 
   deploy:
     name: Publish
