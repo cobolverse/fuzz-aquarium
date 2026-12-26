@@ -42,11 +42,7 @@ Click a fish for its program, GnuCOBOL's output and, for each compiler that disa
 
 [`.github/workflows/aquarium.yml`](.github/workflows/aquarium.yml) builds every compiler at its main, writes a school, swims it and builds the page. Pushes and pull requests swim seeds 1 to 120, so their tanks compare. The nightly run takes a fresh school every day (1000 seeds a day since 1970), so the tank restocks itself. Each run keeps its tank as the `aquarium` artifact.
 
-The page is published by the same workflow, and only when the repository variable `PUBLISH` is `true`:
-
-1. Settings → Pages → Source: GitHub Actions (a private repository needs a plan with private Pages; otherwise make the repository public first).
-2. Settings → Secrets and variables → Actions → Variables: `PUBLISH` = `true`.
-3. Run the Aquarium workflow on main, or wait for the nightly one.
+Every run on main publishes the page to https://cobolverse.github.io/fuzz-aquarium/, once Pages is on for the repository (Settings → Pages → Source: GitHub Actions). Until then the publish job fails without failing the run.
 
 ## Running it yourself
 

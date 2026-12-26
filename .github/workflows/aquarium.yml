@@ -168,7 +168,10 @@ jobs:
   deploy:
     name: Publish
     needs: site
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.PUBLISH == 'true'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    # until Pages is turned on (Settings, Pages, Source: GitHub Actions) this
+    # job fails without failing the run
+    continue-on-error: true
     runs-on: ubuntu-latest
     permissions:
       pages: write
