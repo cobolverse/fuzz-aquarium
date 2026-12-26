@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fuzz Aquarium</title>
+<meta name="description" content="crustsmith programs as fish, colored by which COBOL compilers agree on their output. Drawn by COBOL on your GPU, with cobgl.">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M4 16c5-8 15-8 20 0-5 8-15 8-20 0zM24 16l6-6v12z' fill='%23ffcc44'/%3E%3C/svg%3E">
+</head>
+<body>
+<canvas id="tank" aria-label="The aquarium: one fish for each crustsmith program"></canvas>
+
+<header class="glass" id="title">
+  <h1>Fuzz Aquarium</h1>
+  <p id="lede">Every fish is a COBOL program that <a href="https://github.com/cobolverse/crustsmith">crustsmith</a> wrote at random.
+  Four compilers compiled and ran each one, and its body has a band for each: the band keeps its compiler's colour when that compiler printed exactly what GnuCOBOL 3.2 printed.</p>
+  <p id="counts" aria-live="polite"></p>
+</header>
+
+<section class="glass" id="legend" aria-label="Compilers">
+  <h2>Bands, tail to head <span class="hint">tap one to see where it disagrees</span></h2>
+  <ul id="compilers"></ul>
+  <ul id="marks">
+    <li><i class="mark gold"></i>golden tail: all four agree</li>
+    <li><i class="mark diff"></i>printed something else</li>
+    <li><i class="mark crash"></i>crashed or timed out</li>
+    <li><i class="mark broken"></i>wrote code it couldn't build</li>
+    <li><i class="mark reject"></i>refused the program</li>
+  </ul>
+</section>
+
+<footer class="glass" id="about">
+  <span id="made"></span>
+  <button type="button" id="list-toggle" aria-expanded="false" aria-controls="school">List every fish</button>
+  <a href="https://github.com/cobolverse/fuzz-aquarium/tree/main/site/cob" id="cobol-link">The COBOL that draws this</a>
+</footer>
+
+<section class="glass" id="school" hidden aria-label="Every fish">
+  <div class="school-head"><h2>The school</h2><button type="button" class="close" data-close="school" aria-label="Close the list">×</button></div>
+  <label class="filter">Show <select id="filter">
+    <option value="all">every fish</option>
+    <option value="sick">fish a compiler disagrees on</option>
+    <option value="gold">fish all four agree on</option>
+  </select></label>
+  <ol id="rows"></ol>
+</section>
+
+<aside class="glass" id="card" hidden aria-label="The fish you picked">
+  <div class="card-head">
+    <div>
+      <h2 id="card-title"></h2>
+      <p id="card-sub"></p>
+    </div>
+    <div class="card-buttons">
+      <button type="button" id="prev" aria-label="Previous fish">‹</button>
+      <button type="button" id="next" aria-label="Next fish">›</button>
+      <button type="button" class="close" data-close="card" aria-label="Close">×</button>
+    </div>
+  </div>
+  <ul id="verdicts"></ul>
+  <div role="tablist" id="tabs"></div>
+  <div id="pane" role="tabpanel" tabindex="0"></div>
+  <p id="again"></p>
+</aside>
+
+<p id="nogpu" hidden></p>
+<script type="module" src="app.js"></script>
+</body>
+</html>

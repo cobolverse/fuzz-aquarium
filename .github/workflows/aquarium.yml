@@ -1,0 +1,139 @@
+name: Aquarium
+
+# Fills the tank: crustsmith writes a school of programs (school/), every
+# compiler compiles and runs each one (tools/swim.py), and GnuCOBOL 3.2 is the
+# reference. site/ draws the result with cobgl.
+#
+# Pushes and pull requests swim seeds 1-120, so their tanks compare; the
+# nightly run takes a fresh school every day (1000 seeds per day since 1970).
+# Every run keeps its tank as the "aquarium" artifact and the built page as
+# the Pages artifact. The deploy job publishes it only when the repository
+# variable PUBLISH is "true" and Pages is turned on (see the README).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "41 7 * * *"
+  workflow_dispatch:
+    inputs:
+      fish:
+        description: How many programs
+        default: "120"
+      start:
+        description: First seed (empty for today's fresh school)
+        default: ""
+
+env:
+  CARGO_TERM_COLOR: always
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aquarium-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  swim:
+    name: Fill the tank
+    runs-on: ubuntu-latest
+    container: ubuntu:26.04
+    timeout-minutes: 90
+    steps:
+      - name: Install GnuCOBOL 3.2, gcobol 16, cc, Python
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            gnucobol3 gcobol-16 gcc make libc6-dev python3 git curl ca-certificates
+          cobc --version | head -1
+          gcobol-16 --version | head -1
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Which seeds
+        run: |
+          fish="${{ inputs.fish || '120' }}"
+          start="${{ inputs.start }}"
+          if [ -z "$start" ]; then
+            if [ "${{ github.event_name }}" = schedule ] || [ "${{ github.event_name }}" = workflow_dispatch ]; then
+              start=$(( $(date -u +%s) / 86400 * 1000 + 1 ))
+            else
+              start=1
+            fi
+          fi
+          echo "FISH=$fish" >> "$GITHUB_ENV"; echo "START=$start" >> "$GITHUB_ENV"
+          echo "$fish programs from seed $start"
+      - name: Write the school
+        run: |
+          cargo build --release --locked --manifest-path school/Cargo.toml
+          school/target/release/school "$FISH" "$START" programs
+          echo "CRUSTSMITH=$(sed -n 's/.*crustsmith?rev=\([0-9a-f]*\).*/\1/p' school/Cargo.lock | head -1 | cut -c1-7)" >> "$GITHUB_ENV"
+      - name: Build the compilers (each at its main)
+        run: |
+          set -e
+          t="$RUNNER_TEMP"
+          git clone -q --depth 1 https://github.com/cobolverse/cobol2rust "$t/cobol2rust"
+          git clone -q --depth 1 https://github.com/cobolverse/ferrobol "$t/ferrobol"
+          git clone -q --depth 1 https://github.com/cobolverse/ourobol "$t/ourobol"
+          # ferrobol's rust-toolchain.toml pins a Windows toolchain
+          (cd "$t/ferrobol" && RUSTUP_TOOLCHAIN=stable cargo build --release)
+          # ourobol bootstraps with gcobol 16
+          make -C "$t/ourobol" GCOBOL=gcobol-16
+          {
+            echo "GCOBOL=gcobol-16"
+            echo "COBOL2RUST=$t/cobol2rust/cobol2rust.py"
+            echo "FERROBOL=$t/ferrobol/target/release/ferrobol"
+            echo "OUROBOL=$t/ourobol"
+            echo "COMMIT_GCOBOL=$(gcobol-16 --version | head -1 | awk '{print $NF}')"
+            for r in cobol2rust ferrobol ourobol; do
+              echo "COMMIT_$(echo $r | tr a-z A-Z)=$(git -C "$t/$r" rev-parse --short HEAD)"
+            done
+          } >> "$GITHUB_ENV"
+      - name: Swim them through every compiler
+        run: |
+          python3 -I tools/swim.py programs --out aquarium.json --jobs "$(nproc)" \
+            --crustsmith "$CRUSTSMITH" \
+            --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
+            | tee tank.txt
+          { echo '### The tank'; echo; echo '```'; cat tank.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aquarium
+          path: aquarium.json
+          retention-days: 30
+
+  site:
+    name: Build the page
+    needs: swim
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: aquarium
+      - name: Build
+        run: tools/build-site.sh _site aquarium.json
+      - name: Every program compiles with cobgl, and the data is sound
+        run: node tools/check.mjs _site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    name: Publish
+    needs: site
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.PUBLISH == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
